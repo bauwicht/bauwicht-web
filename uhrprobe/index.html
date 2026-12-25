@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Uhrprobe">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>Uhrprobe</title>
+<style>
+  body { font-family: system-ui, sans-serif; font-size: 18px; line-height: 1.45; margin: 0 auto; padding: 20px; max-width: 520px; color: #1a1a1a; background: #fff; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .art { color: #555; margin: 0 0 20px; }
+  ol { padding-left: 22px; margin: 0 0 20px; }
+  li { margin: 6px 0; }
+  button { font: inherit; font-weight: 600; min-height: 52px; width: 100%; border: 0; border-radius: 10px; background: #1a1a1a; color: #fff; margin: 8px 0; }
+  button.zweit { background: #ececec; color: #1a1a1a; }
+  #stand { background: #f5f1e6; border-radius: 10px; padding: 14px; margin: 12px 0; }
+  #zeile { font-size: 16px; overflow-wrap: anywhere; }
+  .klein { font-size: 15px; color: #555; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<h1>Uhrprobe</h1>
+<p class="art" id="art"></p>
+<ol>
+  <li>Auf „Start“ tippen.</li>
+  <li>Das Handy sofort sperren und 5 Minuten liegen lassen.</li>
+  <li>Entsperren. Das Ergebnis steht dann hier.</li>
+</ol>
+<button id="start" type="button">Start</button>
+<div id="stand" role="status">Noch nicht gestartet.</div>
+<div id="ergebnis" hidden>
+  <p id="zeile"></p>
+  <button id="teilen" type="button">Ergebnis teilen</button>
+  <button id="kopieren" class="zweit" type="button">Ergebnis kopieren</button>
+</div>
+<p class="klein">Keine Daten, keine Speicherung. Die Seite vergleicht nur zwei Uhren im Handy.</p>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const ua = navigator.userAgent;
+  const iphone = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const geraet = iphone ? "iphone" : /Android/.test(ua) ? "android" : "anderes";
+  const app = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  const art = app ? "app" : "browser";
+  $("art").textContent = app ? "Als App vom Home-Bildschirm geöffnet" : "Im Browser geöffnet";
+  let laeuft = false, wand0 = 0, lauf0 = 0, weg = null, sperre = 0, verborgen = false, text = "";
+  $("start").addEventListener("click", () => {
+    wand0 = Date.now(); lauf0 = performance.now(); weg = null; sperre = 0; verborgen = false; laeuft = true;
+    $("ergebnis").hidden = true;
+    $("start").textContent = "Neu starten";
+    $("stand").textContent = "Läuft. Jetzt das Handy sperren und 5 Minuten warten.";
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!laeuft) return;
+    if (document.visibilityState === "hidden") { verborgen = true; weg = Date.now(); return; }
+    if (weg !== null) { sperre += (Date.now() - weg) / 1000; weg = null; }
+    setTimeout(fertig, 700);
+  });
+  function fertig() {
+    if (!laeuft || document.visibilityState !== "visible") return;
+    const wand = (Date.now() - wand0) / 1000, lauf = (performance.now() - lauf0) / 1000;
+    if (sperre < 240) { $("stand").textContent = "Das waren nur " + Math.round(sperre) + " Sekunden. Bitte noch einmal starten und 5 Minuten sperren."; return; }
+    laeuft = false;
+    text = "P2 " + geraet + " " + art + "; <Modell>; " + system() + "; Sperrdauer " + Math.round(sperre) + " s; Abweichung " + (wand - lauf).toFixed(1) + " s; Hintergrund " + (verborgen ? "ja" : "nein");
+    $("stand").textContent = "Fertig. Bitte das Ergebnis teilen oder kopieren.";
+    $("zeile").textContent = text;
+    $("teilen").hidden = !navigator.share;
+    $("ergebnis").hidden = false;
+  }
+  function system() {
+    const i = /OS (\d+[_.]\d+)/.exec(ua), a = /Android (\d+(?:\.\d+)?)/.exec(ua), c = /(CriOS|Chrome|SamsungBrowser|FxiOS|Firefox)\/(\d+)/.exec(ua);
+    const os = iphone ? "iOS " + (i ? i[1].replace("_", ".") : "?") : a ? "Android " + a[1] : "System ?";
+    return os + (app ? "" : ", " + (c ? c[1] + " " + c[2] : iphone ? "Safari" : "Browser ?"));
+  }
+  $("teilen").addEventListener("click", () => navigator.share({ text }).catch(() => {}));
+  $("kopieren").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(text); $("kopieren").textContent = "Kopiert"; } catch { $("kopieren").textContent = "Bitte die Zeile oben markieren"; }
+  });
+</script>
+</body>
+</html>
